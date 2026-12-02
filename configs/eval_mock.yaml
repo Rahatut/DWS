@@ -1,0 +1,17 @@
+# Offline check of the whole harness: reference policies instead of real models.
+name: mock_check
+dataset: out/dataset.jsonl
+seed: 7
+select: { spec_regex: "rq1|rq2|rq3_state", per_spec: 4 }
+models:
+  oracle:  { backend: mock, policy: oracle }
+  random:  { backend: mock, policy: random }
+  recency: { backend: mock, policy: recency }
+design: oat
+axes:
+  view.pack: [terse, formal, casual, alt_verbs, log, json]
+  view.rename: [upper, permute, alt_vocab, abstract, nonce]
+  prompt.answer_format: [bare, json, sentence, letter]
+  prompt.reasoning: [ledger, brief]
+  prompt.template: [raw]
+  scope: [final_all, prefix_quarters]

@@ -1,0 +1,17 @@
+# A first run on one small model: answer format and parsing first, then the biggest-looking knobs.
+name: pilot
+dataset: out/dataset.jsonl
+seed: 20261018
+select: { spec_regex: "rq1_temporal_depth/T(04|08|16)|rq2_revision|rq3_state_distractors", per_spec: 10 }
+models:
+  qwen2.5-0.5b: { backend: hf, id: Qwen/Qwen2.5-0.5B-Instruct, dtype: bfloat16, batch_size: 16 }
+  ref-random:   { backend: mock, policy: random }
+  ref-recency:  { backend: mock, policy: recency }
+design: oat
+axes:
+  view.pack:            [terse, formal, json]
+  view.rename:          [nonce, permute]
+  prompt.reasoning:     [zero_shot_cot, ledger]
+  prompt.answer_format: [bare, letter]
+  prompt.fewshot_k:     [2]
+  decode.mode:          [choice_logprob]

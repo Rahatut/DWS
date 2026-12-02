@@ -1,0 +1,60 @@
+# A broad sweep for small language models (multi-day GPU job at full size: trim it). Run `python -m dwsrun plan configs/eval_slm_sweep.yaml` first
+# to see how many prompts it makes, then trim `axes` or `select` to fit your GPU time.
+# Model ids are written from memory: check each one on huggingface.co (some are gated) before running.
+name: slm_sweep
+dataset: out/dataset.jsonl          # python -m dwsbench.build configs/core.yaml out/
+seed: 20261018
+select:
+  per_spec: 8                       # 8 stories from each benchmark cell, the same 8 for every condition
+models:
+  qwen2.5-0.5b: { backend: hf, id: Qwen/Qwen2.5-0.5B-Instruct, dtype: bfloat16, batch_size: 16 }
+  qwen2.5-1.5b: { backend: hf, id: Qwen/Qwen2.5-1.5B-Instruct, dtype: bfloat16, batch_size: 16 }
+  qwen2.5-3b:   { backend: hf, id: Qwen/Qwen2.5-3B-Instruct,   dtype: bfloat16, batch_size: 8 }
+  qwen2.5-7b:   { backend: hf, id: Qwen/Qwen2.5-7B-Instruct,   dtype: bfloat16, batch_size: 4 }
+  llama3.2-1b:  { backend: hf, id: meta-llama/Llama-3.2-1B-Instruct, dtype: bfloat16, batch_size: 16 }
+  llama3.2-3b:  { backend: hf, id: meta-llama/Llama-3.2-3B-Instruct, dtype: bfloat16, batch_size: 8 }
+  smollm2-1.7b: { backend: hf, id: HuggingFaceTB/SmolLM2-1.7B-Instruct, dtype: bfloat16, batch_size: 16 }
+  phi3.5-mini:  { backend: hf, id: microsoft/Phi-3.5-mini-instruct, dtype: bfloat16, batch_size: 8 }
+  pythia-410m:  { backend: hf, id: EleutherAI/pythia-410m, dtype: float16, chat: false, batch_size: 32 }
+  mamba-130m:   { backend: hf, id: state-spaces/mamba-130m-hf, dtype: float32, chat: false, batch_size: 32 }
+  # precision factor: same weights, only the precision differs. Give each precision its OWN key (the key is part of the
+  # condition id, and results are never shared between keys). 4-bit uses nf4 with fp16 compute unless you say otherwise.
+  # qwen2.5-3b-fp16:  { backend: hf, id: Qwen/Qwen2.5-3B-Instruct, dtype: float16, batch_size: 8 }
+  # qwen2.5-3b-4bit:  { backend: hf, id: Qwen/Qwen2.5-3B-Instruct, dtype: float16, quant: 4bit, bnb_quant_type: nf4, batch_size: 8 }
+  # a model behind a local server (Ollama, vLLM, llama.cpp):
+  # ollama-qwen3b: { backend: openai, base_url: "http://localhost:11434/v1", id: "qwen2.5:3b", workers: 4 }
+  # reference policies that cost nothing, so every table has a floor next to the models:
+  ref-random:   { backend: mock, policy: random }
+  ref-recency:  { backend: mock, policy: recency }
+  ref-oracle:   { backend: mock, policy: oracle }
+
+baseline:                            # what every "one knob changed" comparison starts from
+  prompt.instruction: plain
+  prompt.reasoning: direct
+  prompt.answer_format: marker
+
+design: oat                          # oat | full | random
+axes:
+  view.pack:            [terse, formal, casual, alt_verbs, log, json, src_last_control]   # last one is a shortcut control, see README
+  view.layout:          [lines, numbered, bulleted, steps]
+  view.rename:          [upper, permute, alt_vocab, abstract, nonce]
+  view.frame:           [log, diary, report]
+  view.pad_words:       [100, 400]
+  view.pad_pos:         [after, spread]
+  view.q_phrasing:      [current_location, end_state, which_place, locate]
+  prompt.system:        [assistant, tracker, terse]
+  prompt.instruction:   [none, track, rules, rules_formal]
+  prompt.reasoning:     [zero_shot_cot, ledger, target_trace, brief, self_check]
+  prompt.answer_format: [bare, json, sentence, letter]
+  prompt.options:       [places, places_items]
+  prompt.q_position:    [before, both]
+  prompt.fewshot_k:     [1, 2, 4]
+  prompt.template:      [raw]
+  decode.mode:          [choice_logprob]
+  scope:                [final_all, prefix_quarters]
+extra_variants:                      # combinations that one-at-a-time cannot reach
+  - { decode.mode: sample, decode.n: 5, decode.temperature: 0.7, prompt.reasoning: zero_shot_cot }
+  - { prompt.reasoning: ledger, prompt.fewshot_k: 2, prompt.fewshot_layout: turns }
+  - { prompt.instruction: rules, prompt.fewshot_k: 4, prompt.options: places }
+  - { view.pack: json, view.rename: nonce, prompt.answer_format: json }
+  - { scope: prefix_steps, prompt.reasoning: direct }
